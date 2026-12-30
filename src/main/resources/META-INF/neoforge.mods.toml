@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="chatranslate"
+version="${modVersion}"
+displayName="Chat Translate"
+description="""Клиентский перевод чата офлайн и через API. Команды /ct и /chatranslate."""
+[[dependencies.chatranslate]]
+modId="neoforge"
+type="required"
+versionRange="${neoRange}"
+ordering="NONE"
+side="CLIENT"
+[[dependencies.chatranslate]]
+modId="minecraft"
+type="required"
+versionRange="[${minecraft}]"
+ordering="NONE"
+side="CLIENT"

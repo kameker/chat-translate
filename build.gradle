@@ -1,0 +1,117 @@
+import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+def targets = ['1.21.1':'21.1.268','1.21.4':'21.4.161','1.21.5':'21.5.101','1.21.8':'21.8.57','1.21.11':'21.11.48']
+def mc = providers.gradleProperty('mc').getOrElse('1.21.1')
+if (!targets.containsKey(mc)) throw new GradleException("Unsupported Minecraft version: $mc")
+def minor = mc.tokenize('.').last().toInteger()
+def release = '1.8.0'
+version = release + '-mc' + mc
+if (project.hasProperty("releaseBuild")) layout.buildDirectory.set(file("build/releases/$mc"))
+else if (project.hasProperty("screenTest")) layout.buildDirectory.set(file("build/check-ui/$mc"))
+else layout.buildDirectory.set(file("build/mc-$mc"))
+group = 'dev.chatranslate'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge {
+    version = targets[mc]
+    runs {
+        client { client() }
+    }
+    mods {
+        chatranslate { sourceSet sourceSets.main }
+    }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+tasks.register('translationCheck', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'dev.chatranslate.TranslationCheck'
+    enableAssertions = true
+    if (project.hasProperty('online')) args 'online'
+}
+check.dependsOn translationCheck
+
+// Keep third-party binaries out of Git. Validate local files even on offline builds.
+def runtimes = [
+    'onnxruntime-1.20.0.jar': [
+        'https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar',
+        'c46608681692b3693914defb42fa3119ad7cb6146870581ece247e0ed5793fe8'],
+    'llama-b13810.zip': [
+        'https://github.com/ggml-org/llama.cpp/releases/download/b13810/llama-b13810-bin-win-vulkan-x64.zip',
+        '7850b6925a12084c97f459ef95c710d979319f3fa1975d5f10f797418b9eb87a']
+]
+def runtimeDir = file('libs')
+def offlineBuild = gradle.startParameter.offline
+def prepareRuntimes = tasks.register('prepareRuntimes') {
+    doLast {
+        runtimeDir.mkdirs()
+        runtimes.each { name, spec ->
+            def dest = new File(runtimeDir, name)
+            def tmp = dest.exists() ? dest : File.createTempFile(name, '.part', runtimeDir)
+            try {
+                if (tmp != dest) {
+                    if (offlineBuild) throw new GradleException("Missing $name. Run prepareRuntimes online.")
+                    logger.lifecycle("Downloading $name")
+                    def connection = new URI(spec[0]).toURL().openConnection()
+                    connection.connectTimeout = 30000
+                    connection.readTimeout = 120000
+                    connection.inputStream.withCloseable { input -> tmp.withOutputStream { it << input } }
+                }
+                def digest = MessageDigest.getInstance('SHA-256')
+                tmp.eachByte(65536) { bytes, count -> digest.update(bytes, 0, count) }
+                if (digest.digest().encodeHex().toString() != spec[1]) {
+                    throw new GradleException("SHA-256 mismatch for $name. Check libs/$name and retry.")
+                }
+                if (tmp != dest) Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                if (tmp != dest) tmp.delete()
+            }
+        }
+    }
+}
+tasks.named('compileJava') { dependsOn prepareRuntimes }
+tasks.named('processResources') { dependsOn prepareRuntimes }
+
+def unpackOrt = tasks.register('unpackOrt', Sync) {
+    dependsOn prepareRuntimes
+    from zipTree('libs/onnxruntime-1.20.0.jar')
+    include 'ai/**', 'ThirdPartyNotices.txt'
+    exclude '**/*.dSYM/**'
+    into layout.buildDirectory.dir('ort')
+}
+sourceSets.main.output.dir(unpackOrt)
+dependencies { compileOnly files('libs/onnxruntime-1.20.0.jar') }
+tasks.register('modelCheck', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'dev.chatranslate.ModelCheck'
+    enableAssertions = true
+    systemProperty 'file.encoding','UTF-8'
+}
+
+tasks.named('processResources') {
+    from(zipTree('libs/llama-b13810.zip')) {
+        include 'llama-server.exe', 'llama-server-impl.dll', 'ggml*.dll', 'llama.dll', 'llama-common.dll', 'libomp.dll', 'mtmd.dll', 'LICENSE*'
+        exclude 'ggml-rpc.dll'
+        into 'chatranslate-vulkan'
+    }
+}
+
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+
+['actions':5, 'editor':8, 'keys':11].each { name, since ->
+    sourceSets.main.java.srcDir("src/compat/" + name + (minor >= since ? '-new' : '-old'))
+}
+
+tasks.named('processResources') {
+    inputs.properties([minecraft:mc, release:release])
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(modVersion:release, minecraft:mc, neoRange:"[21.${minor},21.${minor+1})")
+    }
+}
+tasks.named('jar') { destinationDirectory = file('build/libs') }

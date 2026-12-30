@@ -1,0 +1,9 @@
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.onnx binary
+*.header binary
+*.layout binary
+src/main/resources/** -text

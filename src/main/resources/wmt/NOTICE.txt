@@ -1,0 +1,7 @@
+Meta / Facebook AI WMT19 English-Russian and Russian-English
+https://huggingface.co/facebook/wmt19-en-ru
+https://huggingface.co/facebook/wmt19-ru-en
+Apache License 2.0, see LICENSE.txt
+This distribution includes vocabulary and merge data. The ONNX computation graphs
+and conversion layouts were generated for Chat Translate. Original model weights
+are downloaded separately and quantized to reduced-range INT8 on the client.
