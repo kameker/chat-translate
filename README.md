@@ -27,6 +27,8 @@ Chat Translate заменяет реплику переводом прямо в 
 
 ## Установка
 
+> Для сборки **CurseForge** с суффиксом `-curseforge.jar` по умолчанию используется OPUS-MT (228 МБ). Для Qwen требуется [отдельная установка llama.cpp](docs/curseforge/description.md#optional-gpu-setup-for-qwen). Инструкция ниже относится к обычной сборке с GitHub.
+
 1. Установите **Java 21** и **NeoForge** для вашей версии Minecraft. Серверу мод не требуется.
 2. Скачайте **один** JAR из таблицы и положите в папку `mods` игрового профиля. При обновлении удалите предыдущий JAR мода.
 3. Запустите Minecraft. При первом запуске по умолчанию загружается **Qwen3 4B** (около **2,5 ГБ**). Для этой модели нужны **Windows x64 и Vulkan**.
@@ -90,6 +92,9 @@ Chat Translate заменяет реплику переводом прямо в 
 ```powershell
 # Все пять версий в Windows
 .\build-all.bat
+
+# Все пять версий для CurseForge без встроенного llama-server.exe
+.\build-all.bat -Pcurseforge
 
 # Одна версия с запуском тестов
 .\gradlew.bat "-Pmc=1.21.8" build

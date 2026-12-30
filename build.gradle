@@ -11,8 +11,10 @@ def targets = ['1.21.1':'21.1.268','1.21.4':'21.4.161','1.21.5':'21.5.101','1.21
 def mc = providers.gradleProperty('mc').getOrElse('1.21.1')
 if (!targets.containsKey(mc)) throw new GradleException("Unsupported Minecraft version: $mc")
 def minor = mc.tokenize('.').last().toInteger()
-def release = '1.8.0'
-version = release + '-mc' + mc
+def release = '1.8.1'
+def curseforge = project.hasProperty('curseforge')
+version = release + '-mc' + mc + (curseforge ? '-curseforge' : '')
+sourceSets.main.java.srcDir(curseforge ? 'src/compat/llama-external' : 'src/compat/llama-bundled')
 if (project.hasProperty("releaseBuild")) layout.buildDirectory.set(file("build/releases/$mc"))
 else if (project.hasProperty("screenTest")) layout.buildDirectory.set(file("build/check-ui/$mc"))
 else layout.buildDirectory.set(file("build/mc-$mc"))
@@ -46,6 +48,7 @@ def runtimes = [
         'https://github.com/ggml-org/llama.cpp/releases/download/b13810/llama-b13810-bin-win-vulkan-x64.zip',
         '7850b6925a12084c97f459ef95c710d979319f3fa1975d5f10f797418b9eb87a']
 ]
+if (curseforge) runtimes.remove('llama-b13810.zip')
 def runtimeDir = file('libs')
 def offlineBuild = gradle.startParameter.offline
 def prepareRuntimes = tasks.register('prepareRuntimes') {
@@ -95,7 +98,10 @@ tasks.register('modelCheck', JavaExec) {
 }
 
 tasks.named('processResources') {
-    from(zipTree('libs/llama-b13810.zip')) {
+    if (curseforge) {
+        exclude 'llama-files.txt'
+        from('src/compat/llama-b13810.sha256')
+    } else from(zipTree('libs/llama-b13810.zip')) {
         include 'llama-server.exe', 'llama-server-impl.dll', 'ggml*.dll', 'llama.dll', 'llama-common.dll', 'libomp.dll', 'mtmd.dll', 'LICENSE*'
         exclude 'ggml-rpc.dll'
         into 'chatranslate-vulkan'

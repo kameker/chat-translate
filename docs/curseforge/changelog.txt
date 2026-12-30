@@ -1,0 +1,9 @@
+Chat Translate 1.8.1 for NeoForge
+
+- Translate incoming chat in place and hover anywhere on the line to read the original.
+- Configure outgoing translation separately with K or /ct.
+- Use OPUS-MT by default on fresh profiles. Initial English/Russian model download is about 228 MB.
+- Optional Qwen and Huihui support 30 languages and contextual instructions. Install llama.cpp b13810 manually as described on the project page.
+- Includes author kameker and the GitHub source link in the mod metadata.
+
+Client only. Requires Java 21. Install one file matching your Minecraft version.

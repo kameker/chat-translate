@@ -35,15 +35,16 @@ final class Qwen {
             try {
                 if (!System.getProperty("os.name").startsWith("Windows") || !System.getProperty("os.arch").equals("amd64"))
                     throw new IOException("Windows x64 required");
+                Path bin=LlamaRuntime.prepare();
                 Path model=QwenFiles.install(dir,engine==Engine.HUIHUI,detail -> {
                     if (loader==Thread.currentThread()) status=detail;
                 });
-                if (loader==Thread.currentThread()) launch(model,engine);
+                if (loader==Thread.currentThread()) launch(model,engine,bin);
             } catch (Exception ex) {
                 synchronized (Qwen.class) {
                     if (loader==Thread.currentThread()) {
                         LOG.log(System.Logger.Level.WARNING,"Qwen startup failed",ex);
-                        status="Ошибка Qwen · /ct retry";
+                        status=ex instanceof FileNotFoundException ? "Установите llama.cpp b13810 · см. CurseForge" : "Ошибка Qwen · /ct retry";
                         failed=true;
                         terminate();
                     }
@@ -70,23 +71,8 @@ final class Qwen {
         status="Остановлена";
     }
 
-    private static InputStream resource(String name) throws IOException {
-        var stream=Qwen.class.getResourceAsStream("/"+name);
-        if (stream==null) throw new IOException("Missing "+name);
-        return stream;
-    }
-
-    private static void launch(Path model,Engine engine) throws Exception {
+    private static void launch(Path model,Engine engine,Path bin) throws Exception {
         status="Запуск Vulkan";
-        Path bin=Files.createTempDirectory("chatranslate-");
-        bin.toFile().deleteOnExit();
-        try (var files=new BufferedReader(new InputStreamReader(resource("llama-files.txt"),StandardCharsets.UTF_8))) {
-            for (String file:files.lines().toList()) {
-                Path target=bin.resolve(file);
-                try (var input=resource("chatranslate-vulkan/"+file)) { Files.copy(input,target); }
-                target.toFile().deleteOnExit();
-            }
-        }
         int port;
         try (var socket=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))) { port=socket.getLocalPort(); }
         String key=UUID.randomUUID().toString();
@@ -113,10 +99,7 @@ final class Qwen {
             } catch (IOException ignored) {}
         });
         child.onExit().thenRun(() -> {
-            try (var files=Files.list(bin)) {
-                for (Path path:files.toList()) Files.deleteIfExists(path);
-            } catch (IOException ignored) {}
-            try { Files.deleteIfExists(bin); } catch (IOException ignored) {}
+            LlamaRuntime.cleanup(bin);
             synchronized (Qwen.class) {
                 if (process==child) {
                     endpoint=null;

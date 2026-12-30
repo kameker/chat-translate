@@ -37,7 +37,7 @@ public final class ChatTranslate {
     private ChatContext.Settings context=new ChatContext.Settings("","",5);
     private boolean openRequested;
     private boolean offline = true;
-    private Engine engine = Engine.QWEN;
+    private Engine engine = LlamaRuntime.DEFAULT;
     private void download() { engine.start(FMLPaths.GAMEDIR.get().resolve("chatranslate")); }
     private boolean enabled = true, server, outgoing, sending;
     private String outLang = "en", inApi = Translator.DEFAULT, outApi = Translator.DEFAULT;
