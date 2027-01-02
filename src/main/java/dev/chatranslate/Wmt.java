@@ -11,7 +11,8 @@ final class Wmt {
     static volatile String status="Не загружена";
     static volatile boolean failed;
     private static volatile Path directory;
-    private static Thread loader;
+    private static volatile Thread loader;
+    static boolean loading() { return loader!=null; }
     private static final Map<String,Wmt> active=new HashMap<>();
     private final Map<String,Integer> vocab=new HashMap<>(), merges=new HashMap<>();
     private final String[] words;
@@ -24,11 +25,14 @@ final class Wmt {
     static synchronized void start(Path dir) {
         if (loader!=null || ready()) return;
         failed=false;
-        loader=Thread.ofPlatform().daemon().name("WMT19 models").start(() -> {
+        loader=RuntimeSupport.start("WMT19 models",() -> {
             try {
                 for (String pair:List.of("en-ru","ru-en")) WmtFiles.prepare(dir,pair,s -> status=s);
                 directory=dir;
                 status="Готова · INT8 · EN ↔ RU";
+            } catch (java.util.concurrent.CancellationException ex) {
+                Engine.WMT19.progress=0;
+                status="Загрузка отменена";
             } catch (Exception ex) {
                 failed=true;
                 status="Ошибка WMT19 · /ct retry";
@@ -69,7 +73,7 @@ final class Wmt {
             };
             var pieces=new ArrayList<String>();
             word.codePoints().forEach(c->pieces.add(Character.toString(c)));
-            pieces.set(pieces.size()-1,pieces.getLast()+"</w>");
+            pieces.set(pieces.size()-1,pieces.get(pieces.size()-1)+"</w>");
             while(pieces.size()>1) {
                 int best=Integer.MAX_VALUE, at=-1;
                 for(int i=1;i<pieces.size();i++) {
@@ -97,7 +101,7 @@ final class Wmt {
         return OnnxTensor.createTensor(env,positions);
     }
 
-    private String run(String text) throws OrtException, IOException, InterruptedException {
+    private String run(String text,Alternatives alternatives) throws OrtException, IOException, InterruptedException {
         long[] input=encode(text);
         try(var ids=OnnxTensor.createTensor(env,input);
             var pos=positions(input.length);
@@ -118,6 +122,7 @@ final class Wmt {
                     var logits=((OnnxTensor)result.get(0)).getFloatBuffer();
                     int next=n==1 ? 4 : 2;
                     for(int i=4;i<words.length;i++) if(logits.get(i)>logits.get(next)) next=i;
+                    if (alternatives!=null && next!=2) next=alternatives.pick(n,next,logits,4,words.length);
                     if(next==2) {
                         String value=output.toString().replace("</w>"," ").strip().replace(" @-@ ","-")
                             .replaceAll(" +([,.:;!?%)\\]])","$1").replaceAll("([(\\[]) +","$1")
@@ -147,6 +152,10 @@ final class Wmt {
     }
 
     static synchronized String translate(String text,String target) throws IOException,InterruptedException {
+        return translate(text,target,null);
+    }
+
+    static synchronized String translate(String text,String target,Alternatives alternatives) throws IOException,InterruptedException {
         if(!ready()) throw new IOException(status);
         boolean russian=target.equals("ru");
         if(text.codePoints().noneMatch(c -> Character.UnicodeScript.of(c)==(russian ?
@@ -155,7 +164,7 @@ final class Wmt {
         try {
             Wmt model=active.get(pair);
             if(model==null) { model=new Wmt(pair); active.put(pair,model); }
-            String result=model.run(russian ? expandChat(text) : text);
+            String result=model.run(russian ? expandChat(text) : text,alternatives);
             if (russian && text.matches("(?i).*\\bpickaxes?\\b.*")) {
                 result=result.replaceAll("(?iU)\\bпикап\\b","кирка")
                         .replaceAll("(?iU)\\bпикапы\\b","кирки")

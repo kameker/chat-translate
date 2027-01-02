@@ -1,0 +1,76 @@
+group = 'dev.chatranslate'
+version = '1.8.1'
+def fabric = project.name.endsWith('fabric')
+def latest = mc in ['1.21.11','26.3']
+def legacy = mc in ['1.19.2','1.20.1']
+def level = legacy ? 17 : mc == '26.3' ? 25 : 21
+def loader = fabric ? 'fabric' : 'forge'
+def base = file('../..')
+def generated = tasks.register('generateSources', Sync) {
+    inputs.property('target',mc)
+    inputs.files('build.gradle','../shared.gradle')
+    into layout.buildDirectory.dir('generated/common')
+    from('../../src/main/java') {
+        if (mc=='26.3') exclude '**/FilePicker.java'
+        if (mc=='1.19.2') exclude '**/mixin/RelayMixin.java'
+    }
+    from('../../src/compat/llama-bundled')
+    from('../common')
+    if (!legacy) from('../../src/compat/relay-modern')
+    if (legacy) from('../relay120')
+    if (mc=='26.3') from('src/26')
+    ['actions','editor','keys','input','relay'].each { name ->
+        if (!legacy || name!='relay') from("../../src/compat/$name-" + (latest?'new':'old'))
+    }
+    if (legacy) filter { line ->
+        line.replace('ClientCommonPacketListenerImpl','ClientPacketListener').replace('double horizontal,double vertical','double vertical').replace('x,y,horizontal,vertical','x,y,vertical')
+            .replace('moveCursorToStart(false)','moveCursorToStart()')
+            .replace('void renderBackground(GuiGraphics g,int x,int y,float ticks) {','void render(GuiGraphics g,int x,int y,float ticks) { renderBackground(g); drawPanel(g,x,y,ticks); super.render(g,x,y,ticks); } private void drawPanel(GuiGraphics g,int x,int y,float ticks) {')
+            .replace('super.renderBackground(g,x,y,ticks);','')
+    }
+    if (mc=='26.3') filter { line ->
+        line.replace('net.minecraft.client.GuiMessage','net.minecraft.client.multiplayer.chat.GuiMessage')
+            .replace('line.signature(), line.tag()', 'line.signature(), line.source(), line.tag()')
+            .replace('message,null,null);','message,null,net.minecraft.client.multiplayer.chat.GuiMessageSource.SYSTEM_CLIENT,null);')
+            .replace('.gui.getChat()', '.gui.hud.getChat()').replace('.gui.getGuiTicks()', '.gui.hud.getGuiTicks()')
+            .replace('getGuiTicks(),true);','getGuiTicks(),net.minecraft.client.gui.components.ChatComponent.DisplayMode.FOREGROUND);')
+            .replace('mc.screen','mc.gui.screen()').replace('.setScreen(','.gui.setScreen(')
+            .replace('GuiGraphics','GuiGraphicsExtractor').replace('renderBackground','extractBackground')
+            .replace('g.drawString(', 'g.text(').replace('playC2S()', 'serverboundPlay()').replace('playS2C()', 'clientboundPlay()')
+            .replace('keybinding.v1.KeyBindingHelper','keymapping.v1.KeyMappingHelper').replace('KeyBindingHelper.registerKeyBinding','KeyMappingHelper.registerKeyMapping')
+            .replace('import org.lwjgl.glfw.GLFW;','').replace('GLFW.GLFW_KEY_K','com.mojang.blaze3d.platform.InputConstants.KEY_K')
+            .replace('getChat().addMessage(', 'getChat().addClientSystemMessage(')
+    }
+    filteringCharset='UTF-8'
+    if (legacy) filter { line -> line.replaceAll(/(?<!->s)\.withColor\((0x[0-9A-Fa-f]+)\)/, '.withStyle(style -> style.withColor($1))') }
+}
+sourceSets.main.java.srcDir(generated)
+dependencies { compileOnly files('../../libs/onnxruntime-1.20.0.jar') }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding='UTF-8'
+    options.release=level
+}
+processResources {
+    inputs.properties([mc:mc,version:project.version])
+    from('../../src/main/resources') { exclude 'META-INF/**','chatranslate.mixins.json' }
+    filesMatching(['fabric.mod.json','META-INF/mods.toml','chatranslate.mixins.json']) {
+        expand(mc:mc,release:project.version,level:level,server:'"RelayMixin"',send:',"SendMixin"')
+    }
+}
+def production = tasks.named(fabric ? (mc=='26.3'?'jar':'remapJar') : 'reobfJar')
+def dist = tasks.register('distributionJar',Zip) {
+    dependsOn production
+    destinationDirectory=file('../../build/libs')
+    archiveFileName="chatranslate-${project.version}-$loader-mc${mc}.jar"
+    duplicatesStrategy=DuplicatesStrategy.EXCLUDE
+    from({zipTree(production.get().outputs.files.singleFile)})
+    from(zipTree('../../libs/onnxruntime-1.20.0.jar')) {
+        include 'ai/**','ThirdPartyNotices.txt'
+        exclude '**/*.dSYM/**'
+    }
+    from(zipTree('../../libs/llama-b13810.zip')) {
+        include 'llama.dll','libomp.dll','ggml-base.dll','ggml.dll','ggml-cpu-x64.dll','ggml-vulkan.dll','LICENSE*'
+        into 'chatranslate-vulkan'
+    }
+}
+assemble.dependsOn dist

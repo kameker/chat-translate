@@ -1,0 +1,58 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.150'
+}
+def releases = ['1.20.1':'47.4.10','1.19.2':'43.5.0']
+ext.mc = providers.gradleProperty('mc').getOrElse('1.20.1')
+if (!releases.containsKey(mc)) throw new GradleException("Unsupported Forge target $mc")
+layout.buildDirectory.set(file("build/$mc"))
+legacyForge {
+    enable {
+        forgeVersion = "$mc-${releases[mc]}"
+        disableRecompilation = true
+    }
+}
+repositories { mavenCentral() }
+tasks.register('resolveClient') { doLast { println configurations.compileClasspath.files.size() } }
+repositories.withType(MavenArtifactRepository).configureEach { repo ->
+    if (repo.url?.host == 'maven.minecraftforge.net') repo.url = uri(providers.gradleProperty('forgeMirror').getOrElse('https://maven.minecraftforge.net'))
+}
+
+apply from: '../shared.gradle'
+dependencies { annotationProcessor 'org.spongepowered:mixin:0.8.5:processor' }
+mixin {
+    add sourceSets.main, 'chatranslate.refmap.json'
+    config 'chatranslate.mixins.json'
+}
+jar { manifest.attributes('MixinConfigs': 'chatranslate.mixins.json') }
+
+
+tasks.named('generateSources') {
+    filesMatching('**/NativeLlama.java') {
+        filter { line -> line.replaceAll(/\bMemory\b/,'OwnedMemory') }
+    }
+}
+
+tasks.named('generateSources') {
+    from(mc=='1.19.2'?'src/119':'src/120')
+    from('src/shared')
+    if (mc=='1.19.2') filter { line ->
+        line.replace('player.level().registryAccess()', 'player.level.registryAccess()')
+            .replace('import net.minecraft.core.registries.Registries;', 'import net.minecraft.core.Registry;')
+            .replace('Registries.CHAT_TYPE','Registry.CHAT_TYPE_REGISTRY')
+            .replace('msg.sender()', 'msg.signer().profileId()').replace('msg.decoratedContent()', 'msg.serverContent()')
+            .replace('msg.signedContent())','msg.signedContent().plain())').replace('msg.signedContent(),','msg.signedContent().plain(),')
+            .replace('net.minecraft.client.gui.GuiGraphics','com.mojang.blaze3d.vertex.PoseStack')
+            .replace('GuiGraphics','PoseStack').replace('g.fill(', 'fill(g,').replace('g.drawString(font,','font.draw(g,').replace('top+y,color,false);','top+y,color);')
+            .replace('Button.builder(Component.literal(label),action)','new Button(left+x,top+y,width,18,Component.literal(label),action)')
+            .replace('.bounds(left+x,top+y,width,18).build());',');')
+            .replace('line.signature()', 'line.headerSignature()').replace('.getSelected().replace', '.getSelected().getCode().replace')
+            .replace('search.setHint(Component.literal(tr("hint")));','')
+            .replace(' && minecraft.getLastInputType().isKeyboard()', '')
+            .replace('b.getX()', 'b.x').replace('b.getY()', 'b.y')
+    }
+}
+
+processResources {
+    filesMatching('pack.mcmeta') { expand(format:mc=='1.19.2'?9:15) }
+}

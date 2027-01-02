@@ -1,0 +1,9 @@
+{
+    "required": true,
+    "minVersion":"0.8",
+    "package":"dev.chatranslate.mixin",
+    "compatibilityLevel":"JAVA_${level}",
+    "mixins":[${server}],
+    "client":["HistoryAccess"${send}],
+    "injectors":{"defaultRequire":1}
+}

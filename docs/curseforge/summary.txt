@@ -1,1 +1,1 @@
-Translate Minecraft chat in place, hover to see the original and reply in another language. Use local CPU or GPU models or your own API. Client-side NeoForge mod.
+Translate Minecraft chat in place, hover to read the original and choose a reply from up to five translations. Works offline.

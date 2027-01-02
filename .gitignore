@@ -17,3 +17,8 @@ logs/
 *.safetensors
 *.properties.local
 __pycache__/
+
+/.venv/
+/.local-ml/
+/minecraft_ml/data/
+/minecraft_ml/models/

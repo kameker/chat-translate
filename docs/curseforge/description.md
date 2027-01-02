@@ -1,49 +1,72 @@
-## Read the chat. Keep the original one hover away.
+# Chat Translate
 
-A teammate asks **“Where is the village?”** and the same line becomes **AlexBot [T]: Где находится деревня?** Open chat and hover over the name, the turquoise **[T]** or the translation to see exactly what they wrote.
+**Type in your language. Pick the reply that sounds like you.**
 
-![AlexBot's message is translated in place. Hover to reveal the original.](https://raw.githubusercontent.com/kameker/chat-translate/main/docs/curseforge/chat.gif)
+Type `Где находится деревня?` and press **Enter**. Chat Translate shows private, numbered options in the Minecraft chat. Click **Where’s the village?** to send it, or press **Esc** to cancel. The other options stay on your screen.
 
-**Client-side · NeoForge · Java 21**<br>
-Minecraft **1.21.1 · 1.21.4 · 1.21.5 · 1.21.8 · 1.21.11**
+![Typing a question in Russian, choosing the second English translation and hovering over the sent message](https://raw.githubusercontent.com/kameker/chat-translate/main/docs/curseforge/choices.gif)
 
-## Get started
+## Read the original with one hover
 
-1. Put the **one JAR matching your Minecraft version** in your client’s `mods` folder. Other players and the server need no installation.
-2. On a fresh profile, the CurseForge build downloads **OPUS-MT** (about 228 MB) from Hugging Face. Wait until it is ready, then type `/ct test` to try a message from AlexBot.
-3. Press **K** or run `/ct` to open settings. The interface is in Russian. **Входящие** controls messages you read, **Исходящие** controls messages you send, and **Сохранить** saves changes.
+Incoming translations replace the original line and carry a turquoise **[T]**. Open chat and hover over the name, tag or text to read the original. You can also check what you typed after sending a translated reply.
 
-Incoming messages translate into Russian by default. To reply in another language, pick a target under **Исходящие** and turn on outgoing translation. It starts off. Once enabled, the mod sends the translated text on your behalf. Commands and links pass through unchanged.
+![Alex asks a question in English. The same line changes to Russian and a tooltip shows the English text.](https://raw.githubusercontent.com/kameker/chat-translate/main/docs/curseforge/chat.gif)
+
+## Start playing
+
+1. Install the JAR that matches your Minecraft version and loader. **Fabric also requires Fabric API.** For translation alone, only your client needs the mod.
+2. Press **K** or type `/ct`. In **Chat**, choose the language you want to read and the language you want to send. Turn on **Outgoing** to translate replies.
+3. In **Models**, choose a translator and wait for it to be ready. Click **Save**, then try `/ct test` in a world.
+
+| Loader | Minecraft versions |
+| --- | --- |
+| Fabric | 1.20.1, 1.21.1, 1.21.11, 26.3 |
+| NeoForge | 1.21.1, 1.21.4, 1.21.5, 1.21.8, 1.21.11 |
+| Forge | 1.16.5, 1.19.2, 1.20.1 |
+
+**Forge 1.16.5** has a smaller, client-only menu. It uses OPUS-MT for English → Russian incoming chat and Russian → English replies. Press **K** or type `/ct` to toggle translation and set the number of choices. The model picker, API, context, original sharing and `/ct test` are available on the newer builds.
+
+## Choose how replies are sent
+
+Under **K → Send**, choose **1–5** suggestions. The default is **3**. The model may return fewer unique options. Set **0** for automatic sending without a preview.
+
+**Share original text** is off by default. To use it, install matching builds on the server and both clients. When the sender enables sharing, the server receives the original alongside the chosen translation. Recipients with the mod can hover to read the sender’s original in regular player chat. Server filtering or formatting can prevent sharing. The original is supplied by the sender and is unsigned.
+
+![Changing the number of translations from three to five and enabling optional original sharing](https://raw.githubusercontent.com/kameker/chat-translate/main/docs/curseforge/sending.gif)
 
 ## Pick a translator
 
-- **OPUS-MT** runs on the CPU and translates between English and Russian. A good starting point for a small download.
-- **WMT19** handles the same two languages on the CPU. The initial download is about 2.35 GB, with about 602 MB of model data left after compression.
-- **Qwen3 4B and Huihui Qwen3 4B** offer 30 target languages, including Ukrainian, Spanish, Japanese and Arabic. Each model takes about 2.5 GB. Quality varies by language.
-- **HTTP API** lets you set separate incoming and outgoing endpoints, including a LibreTranslate-compatible server.
+| Option | Best for |
+| --- | --- |
+| OPUS-MT · CPU | English ↔ Russian with a small first download of about 228 MB |
+| WMT19 · CPU | An alternative English ↔ Russian model |
+| Qwen3 4B, Huihui Qwen3 4B, Translate Gemma 4 Sub E2B · GPU | Up to 30 target languages and instructions for game chat |
+| Hy-MT2 1.8B Abliterated · GPU | 23 target languages with a download of about 1.13 GB |
+| Custom GGUF · GPU | Adding a compatible local file via **+ GGUF** or drag and drop |
+| HTTP API | Separate services for incoming and outgoing translation |
 
-![All three pages of the language picker](https://raw.githubusercontent.com/kameker/chat-translate/main/docs/curseforge/languages.gif)
+GPU translation requires **Windows x64 and Vulkan**. The native llama.cpp libraries are bundled. Removing a custom model from the list keeps its file on disk.
 
-## Optional GPU setup for Qwen
+Use **Models** to check download progress, speed and time remaining. Pause, resume or cancel from the same screen.
 
-Qwen requires **Windows x64, Vulkan and llama.cpp b13810**. Download `llama-b13810-bin-win-vulkan-x64.zip` from the [official llama.cpp release](https://github.com/ggml-org/llama.cpp/releases/tag/b13810). Extract the archive so the executable is at `%USERPROFILE%\ChatTranslate\llama-b13810\llama-server.exe`, alongside its DLLs. Select Qwen under **Переводчик** and save. The model weights download automatically.
+![Downloading a model, pausing and resuming it in Minecraft](https://raw.githubusercontent.com/kameker/chat-translate/main/docs/curseforge/download.gif)
 
-**llama.cpp is an independent third-party program.** Install it only if you want to use Qwen. The CurseForge edition checks the required files against SHA-256 hashes and starts the local server on 127.0.0.1 for inference. The CPU models work without it.
+*This recording uses a local test server. Download speed varies by connection.*
 
-Under **Контекст**, give Qwen separate instructions for incoming and outgoing messages. For example, ask it to keep player names and coordinates unchanged. Choose 0–20 previous messages for context. Five is the default. Use `/ct clear` to clear the history.
+## Keep names and coordinates intact
 
-![Separate translation instructions and the chat history setting](https://raw.githubusercontent.com/kameker/chat-translate/main/docs/curseforge/context.png)
+In **Context**, give your GPU model different instructions for reading and replying. Try *Keep player names, coordinates and item names unchanged.* Include **0–20** previous messages, or use `/ct clear` to clear the history.
 
-## Privacy and troubleshooting
+![Selecting a model and switching between incoming and outgoing instructions](https://raw.githubusercontent.com/kameker/chat-translate/main/docs/curseforge/models.gif)
 
-After the initial downloads, local models translate on your computer. There is no automatic fallback to an external service. **Online translation is off by default.** If you choose API mode, your configured service receives the messages selected for translation. Enabling server messages can include private chat. Keep secrets out of endpoint URLs.
+**Privacy.** After downloading the weights, local models translate on your computer. API mode sends text to the service you configure. Translating server messages can include private messages. You can leave both options off.
 
-Use `/ct retry` after a failed download or `/ct off` to stop translation in both directions. The chat animation demonstrates a preset translation in a Minecraft 1.21.1 test world. Live wording and response times vary.
+**Interface languages** include English, Russian, Spanish, German, Brazilian Portuguese and Simplified Chinese. Translation languages depend on your model.
+
+![Browsing three pages of translation languages](https://raw.githubusercontent.com/kameker/chat-translate/main/docs/curseforge/languages.gif)
 
 ## По-русски
 
-Откройте настройки клавишей **K** или командой `/ct`. Выберите языки для входящих и исходящих сообщений отдельно. Чтобы увидеть оригинал, откройте чат и наведите курсор на перевод. Проверить работу модели можно командой `/ct test`.
+Откройте настройки через **K** или `/ct`. Включите **Исходящие**, напишите сообщение и нажмите **Enter**. Нажмите на понравившийся перевод в чате, чтобы отправить его. На вкладке **Отправка** можно выбрать до пяти вариантов или включить автоматическую отправку. Наведите курсор на строку **[T]**, чтобы увидеть оригинал.
 
-В сборке CurseForge по умолчанию используется **OPUS-MT** для английского и русского. Для 30 языков выберите одну из двух Qwen. Сначала установите llama.cpp по инструкции выше. Онлайн-перевод выключен по умолчанию. При его включении выбранный сервис получает текст сообщений.
-
-**By kameker** · [Source code](https://github.com/kameker/chat-translate) · [Report an issue](https://github.com/kameker/chat-translate/issues)
+[Source code](https://github.com/kameker/chat-translate) · [Report an issue](https://github.com/kameker/chat-translate/issues) · [Русское руководство](https://github.com/kameker/chat-translate/blob/main/docs/guide.ru.md)

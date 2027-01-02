@@ -16,11 +16,11 @@ final class LocalTranslation {
 
     private static synchronized void loadVocabulary() throws IOException {
         if (longest != 0) return;
-        try (var reader = Files.newBufferedReader(Path.of(Models.file(0)))) {
-            var words = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("model").getAsJsonArray("vocab");
+        try (BufferedReader reader = Files.newBufferedReader(Paths.get(Models.file(0)))) {
+            com.google.gson.JsonArray words = new JsonParser().parse(reader).getAsJsonObject().getAsJsonObject("model").getAsJsonArray("vocab");
             int max = 0;
             for (int i=0;i<pieces.length;i++) {
-                var item = words.get(i).getAsJsonArray();
+                com.google.gson.JsonArray item = words.get(i).getAsJsonArray();
                 pieces[i] = item.get(0).getAsString();
                 scores[i] = item.get(1).getAsDouble();
                 if (i>1 && i<62517) {
@@ -34,7 +34,7 @@ final class LocalTranslation {
 
     // Highest-scoring segmentation of normalized text with the shared OPUS Unigram vocabulary.
     private static long[] encode(String text) throws IOException {
-        String input = "▁"+Normalizer.normalize(text.strip(),Normalizer.Form.NFKC).replaceAll("\\s+","▁");
+        String input = "▁"+Normalizer.normalize(text.trim(),Normalizer.Form.NFKC).replaceAll("\\s+","▁");
         int n = input.length();
         double[] best = new double[n+1];
         Arrays.fill(best,Double.NEGATIVE_INFINITY);
@@ -61,7 +61,7 @@ final class LocalTranslation {
 
     private static synchronized OrtSession session(OrtEnvironment env,int index) throws OrtException {
         if (sessions[index]==null) {
-            try (var options = new OrtSession.SessionOptions()) {
+            try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
                 options.setIntraOpNumThreads(2);
                 options.setInterOpNumThreads(1);
                 options.setMemoryPatternOptimization(false);
@@ -72,6 +72,10 @@ final class LocalTranslation {
     }
 
     static String translate(String text,String target) throws IOException, InterruptedException {
+        return translate(text,target,null);
+    }
+
+    static String translate(String text,String target,Alternatives options) throws IOException, InterruptedException {
         boolean ru = target.equals("ru");
         if (!ru && !target.equals("en")) throw new IOException("Unsupported offline language");
         if (!text.codePoints().anyMatch(c -> ru ? (c>='a' && c<='z' || c>='A' && c<='Z')
@@ -82,28 +86,30 @@ final class LocalTranslation {
         long[] mask=new long[source.length];
         Arrays.fill(mask,1);
         try {
-            var env=OrtEnvironment.getEnvironment();
-            var encoder=session(env,ru?1:3);
-            var decoder=session(env,ru?2:4);
-            try (var input=OnnxTensor.createTensor(env,new long[][]{source});
-                 var attention=OnnxTensor.createTensor(env,new long[][]{mask});
-                 var encoded=encoder.run(Map.of("input_ids",input,"attention_mask",attention))) {
-                var hidden=(OnnxTensor)encoded.get(0);
+            OrtEnvironment env=OrtEnvironment.getEnvironment();
+            OrtSession encoder=session(env,ru?1:3);
+            OrtSession decoder=session(env,ru?2:4);
+            try (OnnxTensor input=OnnxTensor.createTensor(env,new long[][]{source});
+                 OnnxTensor attention=OnnxTensor.createTensor(env,new long[][]{mask});
+                 OrtSession.Result encoded=encoder.run(com.google.common.collect.ImmutableMap.of("input_ids",input,"attention_mask",attention))) {
+                OnnxTensor hidden=(OnnxTensor)encoded.get(0);
                 StringBuilder output=new StringBuilder();
                 long[] prefix={62517};
                 long deadline=System.nanoTime()+15_000_000_000L;
                 for (int i=0;i<Math.min(128,source.length*3+12);i++) {
                     if (Thread.interrupted()) throw new InterruptedException();
                     if (System.nanoTime()>deadline) break;
-                    try (var tokens=OnnxTensor.createTensor(env,new long[][]{prefix});
-                         var decoded=decoder.run(Map.of("input_ids",tokens,"encoder_attention_mask",attention,
-                                 "encoder_hidden_states",hidden),Set.of("logits"))) {
-                        var logits=((OnnxTensor)decoded.get(0)).getFloatBuffer();
+                    try (OnnxTensor tokens=OnnxTensor.createTensor(env,new long[][]{prefix});
+                         OrtSession.Result decoded=decoder.run(com.google.common.collect.ImmutableMap.of("input_ids",tokens,"encoder_attention_mask",attention,
+                                 "encoder_hidden_states",hidden),Collections.singleton("logits"))) {
+                        java.nio.FloatBuffer logits=((OnnxTensor)decoded.get(0)).getFloatBuffer();
                         int offset=i*pieces.length, next=0;
                         for (int j=1;j<62517;j++)
                             if (logits.get(offset+j)>logits.get(offset+next)) next=j;
+                        if (options!=null && next>1)
+                            next=options.pick(i,next,((java.nio.FloatBuffer)logits.position(offset)).slice(),2,62517);
                         if (next==0) {
-                            String translated=output.toString().replace('▁',' ').replace('§',' ').strip();
+                            String translated=output.toString().replace('▁',' ').replace('§',' ').trim();
                             if (translated.isEmpty()) break;
                             return translated;
                         }

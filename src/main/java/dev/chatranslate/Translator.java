@@ -41,6 +41,10 @@ final class Translator {
     }
 
     static HttpRequest request(String api, String text, String lang) {
+        return request(api,text,lang,0);
+    }
+
+    private static HttpRequest request(String api,String text,String lang,int count) {
         if (!valid(api) || !lang.matches("[a-z]{2}")) throw new IllegalArgumentException();
         var builder = HttpRequest.newBuilder().timeout(Duration.ofSeconds(8));
         if (api.equals(DEFAULT)) api += "?langpair=autodetect%7C{target}&q={text}";
@@ -54,6 +58,7 @@ final class Translator {
         body.addProperty("source", "auto");
         body.addProperty("target", lang);
         body.addProperty("format", "text");
+        if (count>1) body.addProperty("alternatives",count-1);
         return builder.uri(URI.create(api)).header("Content-Type","application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
     }
@@ -69,9 +74,25 @@ final class Translator {
             if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode());
             result = parse(response.body(), lang);
         }
-        if (cache.size() >= 256) cache.pollFirstEntry();
+        if (cache.size() >= 256) cache.remove(cache.keySet().iterator().next());
         cache.put(key, result);
         return result;
+    }
+
+    java.util.List<String> options(String text,String lang,String api,int count) throws IOException,InterruptedException {
+        if (count<2 || api.equals(DEFAULT) || api.contains("{text}"))
+            return java.util.List.of(translate(text,lang,api));
+        var response=http.send(request(api,text,lang,count),HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode()==400 || response.statusCode()==422) return java.util.List.of(translate(text,lang,api));
+        if (response.statusCode()!=200) throw new IOException("HTTP "+response.statusCode());
+        var values=new java.util.ArrayList<String>();
+        values.add(parse(response.body(),lang));
+        var more=JsonParser.parseString(response.body()).getAsJsonObject().get("alternatives");
+        if (more!=null && more.isJsonArray()) for (var item:more.getAsJsonArray()) {
+            if (item.isJsonPrimitive() && item.getAsJsonPrimitive().isString() && !item.getAsString().isBlank())
+                values.add(item.getAsString());
+        }
+        return values;
     }
 
     static String parse(String json, String lang) throws IOException {

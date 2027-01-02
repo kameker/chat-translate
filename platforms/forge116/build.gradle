@@ -1,0 +1,38 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+java.toolchain.languageVersion = JavaLanguageVersion.of(8)
+minecraft { mappings channel:'official', version:'1.16.5' }
+repositories { mavenCentral() }
+dependencies { minecraft 'net.minecraftforge:forge:1.16.5-36.2.42' }
+jar.finalizedBy('reobfJar')
+repositories.withType(MavenArtifactRepository).configureEach { repo ->
+    if (repo.url?.host == 'maven.minecraftforge.net') repo.url = uri(providers.gradleProperty('forgeMirror').getOrElse('https://maven.minecraftforge.net'))
+}
+
+version='1.8.1'
+def core=tasks.register('generateSources',Sync) {
+    into layout.buildDirectory.dir('generated/common')
+    from('../../src/main/java') { include '**/SentMessages.java','**/LocalTranslation.java','**/Alternatives.java','**/OpusAssets.java' }
+    filteringCharset='UTF-8'
+    filter { line -> line.replace('line.isBlank()', 'line.trim().isEmpty()').replace('.stripLeading()', '.trim()').replace('.strip()', '.trim()')
+        .replace('RuntimeSupport.clamp(Integer.parseInt(props.getProperty("variants","3")),0,MAX)', 'Math.max(0,Math.min(MAX,Integer.parseInt(props.getProperty("variants","3"))))') }
+}
+sourceSets.main.java.srcDir(core)
+dependencies { compileOnly files('../../libs/onnxruntime-1.20.0.jar') }
+compileJava.options.encoding='UTF-8'
+processResources {
+    from('../../src/main/resources') { include 'assets/**','ONNX-LICENSE.txt' }
+}
+tasks.register('distributionJar',Zip) {
+    dependsOn 'reobfJar'
+    destinationDirectory=file('../../build/libs')
+    archiveFileName="chatranslate-${project.version}-forge-mc1.16.5.jar"
+    from({zipTree(jar.archiveFile.get().asFile)})
+    from(zipTree('../../libs/onnxruntime-1.20.0.jar')) {
+        include 'ai/**','ThirdPartyNotices.txt'
+        exclude '**/*.dSYM/**'
+    }
+}
+assemble.dependsOn distributionJar

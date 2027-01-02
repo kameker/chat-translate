@@ -1,9 +1,10 @@
-Chat Translate 1.8.1 for NeoForge
+Chat Translate 1.8.1
 
-- Translate incoming chat in place and hover anywhere on the line to read the original.
-- Configure outgoing translation separately with K or /ct.
-- Use OPUS-MT by default on fresh profiles. Initial English/Russian model download is about 228 MB.
-- Optional Qwen and Huihui support 30 languages and contextual instructions. Install llama.cpp b13810 manually as described on the project page.
-- Includes author kameker and the GitHub source link in the mod metadata.
+- Added Fabric, Forge and NeoForge builds for 12 Minecraft and loader combinations.
+- Choose up to five outgoing translations directly in chat, or use automatic sending.
+- Hover over your translated replies to see what you typed.
+- Share originals on compatible servers with a separate opt-in setting.
+- Manage compatible GGUF files, pause and resume downloads, and check speed and time remaining.
+- Added separate instructions for incoming and outgoing GPU translation and configurable chat history.
 
-Client only. Requires Java 21. Install one file matching your Minecraft version.
+Forge 1.16.5 has a client-only OPUS-MT feature set. Fabric requires Fabric API.

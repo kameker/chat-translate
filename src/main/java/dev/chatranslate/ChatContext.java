@@ -10,7 +10,7 @@ final class ChatContext {
         Settings {
             incoming=clip(incoming,MAX_INSTRUCTION);
             outgoing=clip(outgoing,MAX_INSTRUCTION);
-            depth=Math.clamp(depth,0,MAX_HISTORY);
+            depth=RuntimeSupport.clamp(depth,0,MAX_HISTORY);
         }
         static Settings load(Properties p) {
             int depth=5;
@@ -30,7 +30,8 @@ final class ChatContext {
         Request { history=List.copyOf(history); }
     }
 
-    private final ArrayDeque<String> messages=new ArrayDeque<>();
+    private record Line(boolean self,String value) {}
+    private final ArrayDeque<Line> messages=new ArrayDeque<>();
     private static String clip(String value,int max) {
         if (value.length()<=max) return value;
         return value.substring(0,Character.isHighSurrogate(value.charAt(max-1))?max-1:max);
@@ -38,14 +39,19 @@ final class ChatContext {
 
     // Only the Minecraft thread mutates history. Workers receive a snapshot from before the current message.
     void remember(String author,String text,int depth) {
+        remember(author,text,depth,false);
+    }
+
+    void remember(String author,String text,int depth,boolean self) {
         text=text.strip();
         if (depth<=0 || text.isEmpty() || text.startsWith("/") || Translator.containsLink(text)) return;
-        messages.addLast(clip(author,24)+": "+clip(text.replaceAll("[\\p{Cntrl}]"," "),256));
+        messages.addLast(new Line(self,clip(author,24)+": "+clip(text.replaceAll("[\\p{Cntrl}]"," "),256)));
         while(messages.size()>depth) messages.removeFirst();
     }
 
     Request snapshot(Settings settings,boolean outgoing) {
-        List<String> history=messages.stream().skip(Math.max(0,messages.size()-settings.depth())).toList();
+        List<String> history=messages.stream().skip(Math.max(0,messages.size()-settings.depth()))
+                .filter(line -> !outgoing || !line.self()).map(Line::value).toList();
         return new Request(outgoing?settings.outgoing():settings.incoming(),history);
     }
 

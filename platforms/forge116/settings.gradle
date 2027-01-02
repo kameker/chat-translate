@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        maven { url = providers.gradleProperty('forgeMirror').getOrElse('https://maven.minecraftforge.net') }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+    resolutionStrategy.eachPlugin {
+        if (requested.id.id=='net.minecraftforge.gradle') useModule("net.minecraftforge.gradle:ForgeGradle:${requested.version}")
+    }
+}
+rootProject.name='chatranslate-forge116'

@@ -1,0 +1,24 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.17.21' apply false
+    id 'net.fabricmc.fabric-loom' version '1.17.21' apply false
+}
+def releases = ['1.20.1':'0.92.13','1.21.1':'0.116.19','1.21.11':'0.141.7','26.3':'0.170.0']
+ext.mc = providers.gradleProperty('mc').getOrElse('1.21.1')
+if (!releases.containsKey(mc)) throw new GradleException("Unsupported Fabric target $mc")
+def modern = mc == '26.3'
+apply plugin: modern ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+layout.buildDirectory.set(file("build/$mc"))
+repositories { mavenCentral() }
+dependencies {
+    minecraft "com.mojang:minecraft:$mc"
+    if (!modern) mappings loom.officialMojangMappings()
+    def scope = modern ? 'implementation' : 'modImplementation'
+    add(scope, 'net.fabricmc:fabric-loader:0.19.5')
+    add(scope, "net.fabricmc.fabric-api:fabric-api:${releases[mc]}+$mc")
+}
+tasks.register('resolveClient') { doLast { println configurations.compileClasspath.files.size() } }
+apply from: '../shared.gradle'
+tasks.named('generateSources') {
+    from(mc=='1.20.1'?'src/legacy':'src/modern')
+    from(mc in ['1.21.11','26.3']?'src/new':'src/old')
+}

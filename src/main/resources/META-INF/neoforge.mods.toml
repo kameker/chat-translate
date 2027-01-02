@@ -8,16 +8,19 @@ version="${modVersion}"
 displayName="Chat Translate"
 authors="kameker"
 displayURL="https://github.com/kameker/chat-translate"
-description="""Клиентский перевод чата офлайн и через API. Команды /ct и /chatranslate."""
+description="""Перевод чата с необязательной поддержкой сервера. Команды /ct и /chatranslate."""
 [[dependencies.chatranslate]]
 modId="neoforge"
 type="required"
 versionRange="${neoRange}"
 ordering="NONE"
-side="CLIENT"
+side="BOTH"
 [[dependencies.chatranslate]]
 modId="minecraft"
 type="required"
 versionRange="[${minecraft}]"
 ordering="NONE"
-side="CLIENT"
+side="BOTH"
+
+[[mixins]]
+config="chatranslate.mixins.json"

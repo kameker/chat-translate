@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id":"chatranslate",
+  "name":"ChatTranslator",
+  "version":"${release}",
+  "environment":"*",
+  "entrypoints":{"main":["dev.chatranslate.RelayNetwork"],"client":["dev.chatranslate.ClientPlatform"]},
+  "mixins":["chatranslate.mixins.json"],
+  "depends":{"minecraft":"${mc}","fabricloader":">=0.19.5","fabric-api":"*","java":">=${level}"}
+}

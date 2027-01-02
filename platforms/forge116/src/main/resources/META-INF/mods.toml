@@ -1,0 +1,15 @@
+modLoader="javafml"
+loaderVersion="[36,)"
+license="All Rights Reserved"
+[[mods]]
+modId="chatranslate"
+version="1.8.1"
+displayName="Chat Translate"
+authors="kameker"
+description="Offline EN/RU chat translation"
+[[dependencies.chatranslate]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.16.5]"
+ordering="NONE"
+side="CLIENT"

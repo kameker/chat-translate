@@ -18,6 +18,8 @@ sourceSets.main.java.srcDir(curseforge ? 'src/compat/llama-external' : 'src/comp
 if (project.hasProperty("releaseBuild")) layout.buildDirectory.set(file("build/releases/$mc"))
 else if (project.hasProperty("screenTest")) layout.buildDirectory.set(file("build/check-ui/$mc"))
 else layout.buildDirectory.set(file("build/mc-$mc"))
+sourceSets.main.java.srcDir('src/neoforge/java')
+sourceSets.main.java.srcDir('src/compat/relay-modern')
 group = 'dev.chatranslate'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {
@@ -48,7 +50,7 @@ def runtimes = [
         'https://github.com/ggml-org/llama.cpp/releases/download/b13810/llama-b13810-bin-win-vulkan-x64.zip',
         '7850b6925a12084c97f459ef95c710d979319f3fa1975d5f10f797418b9eb87a']
 ]
-if (curseforge) runtimes.remove('llama-b13810.zip')
+
 def runtimeDir = file('libs')
 def offlineBuild = gradle.startParameter.offline
 def prepareRuntimes = tasks.register('prepareRuntimes') {
@@ -97,20 +99,17 @@ tasks.register('modelCheck', JavaExec) {
     systemProperty 'file.encoding','UTF-8'
 }
 
+def llamaDlls = ['llama.dll', 'libomp.dll', 'ggml-base.dll', 'ggml.dll', 'ggml-cpu-x64.dll', 'ggml-vulkan.dll']
 tasks.named('processResources') {
-    if (curseforge) {
-        exclude 'llama-files.txt'
-        from('src/compat/llama-b13810.sha256')
-    } else from(zipTree('libs/llama-b13810.zip')) {
-        include 'llama-server.exe', 'llama-server-impl.dll', 'ggml*.dll', 'llama.dll', 'llama-common.dll', 'libomp.dll', 'mtmd.dll', 'LICENSE*'
-        exclude 'ggml-rpc.dll'
+    from(zipTree('libs/llama-b13810.zip')) {
+        include llamaDlls + ['LICENSE*']
         into 'chatranslate-vulkan'
     }
 }
 
 sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
 
-['actions':5, 'editor':8, 'keys':11].each { name, since ->
+['handlers':8, 'actions':5, 'editor':8, 'keys':11, 'relay':11, 'input':11].each { name, since ->
     sourceSets.main.java.srcDir("src/compat/" + name + (minor >= since ? '-new' : '-old'))
 }
 
@@ -121,3 +120,29 @@ tasks.named('processResources') {
     }
 }
 tasks.named('jar') { destinationDirectory = file('build/libs') }
+
+tasks.register('chatModelCheck', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'dev.chatranslate.ChatModelCheck'
+    systemProperty 'file.encoding','UTF-8'
+    args project.findProperty('chatFile') ?: 'data-hard.txt', project.findProperty('chatModel') ?: 'both'
+    systemProperty 'variants', project.hasProperty('variants')
+    if (project.hasProperty('customGguf')) args project.property('customGguf')
+}
+
+// Verify the packaged artifact, including builds that reuse an older output directory.
+tasks.register('checkNativeJar') {
+    dependsOn tasks.named('jar')
+    def artifact = tasks.named('jar').flatMap { it.archiveFile }
+    inputs.file(artifact)
+    doLast {
+        new java.util.zip.ZipFile(artifact.get().asFile).withCloseable { zip ->
+            llamaDlls.each { dll ->
+                if (!zip.getEntry("chatranslate-vulkan/$dll")) throw new GradleException("Missing $dll")
+            }
+            if (zip.entries().any { it.name.toLowerCase(Locale.ROOT).endsWith('.exe') })
+                throw new GradleException("An executable was included in the mod")
+        }
+    }
+}
+check.dependsOn checkNativeJar

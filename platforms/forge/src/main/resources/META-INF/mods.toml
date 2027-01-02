@@ -1,0 +1,15 @@
+modLoader="javafml"
+loaderVersion="[43,)"
+license="All Rights Reserved"
+[[mods]]
+modId="chatranslate"
+version="${release}"
+displayName="ChatTranslator"
+displayTest="IGNORE_SERVER_VERSION"
+description="In-game chat translation"
+[[dependencies.chatranslate]]
+modId="minecraft"
+mandatory=true
+versionRange="[${mc}]"
+ordering="NONE"
+side="BOTH"

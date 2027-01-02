@@ -3,5 +3,7 @@ https://huggingface.co/facebook/wmt19-en-ru
 https://huggingface.co/facebook/wmt19-ru-en
 Apache License 2.0, see LICENSE.txt
 This distribution includes vocabulary and merge data. The ONNX computation graphs
-and conversion layouts were generated for Chat Translate. Original model weights
-are downloaded separately and quantized to reduced-range INT8 on the client.
+and conversion layouts were generated for Chat Translate. The separately distributed
+en-ru.bin and ru-en.bin files were modified for Chat Translate by converting
+the original weights to reduced-range INT8 with per-row scaling. The client
+can also convert the original weights locally if the INT8 release is unavailable.
